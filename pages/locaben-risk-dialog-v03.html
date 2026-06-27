@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ロカベン連動型リスマネ対話ナビ Ver.0.3</title>
+  <style>
+    :root{
+      --bg:#f4f7fb; --card:#ffffff; --ink:#172033; --muted:#64748b; --line:#dbe4f0;
+      --blue:#1d4ed8; --blue2:#e8f0ff; --green:#0f766e; --green2:#e6fffb; --orange:#b45309; --orange2:#fff7ed;
+      --red:#b91c1c; --red2:#fff1f2; --nav:#0f172a; --nav2:#1e293b; --shadow:0 8px 22px rgba(15,23,42,.08);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic",Meiryo,sans-serif; color:var(--ink); background:var(--bg); line-height:1.72;}
+    header{background:linear-gradient(135deg,#0f172a,#1d4ed8); color:#fff; padding:28px 28px 24px;}
+    header .kicker{display:inline-flex; gap:8px; align-items:center; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); border-radius:999px; padding:4px 12px; font-size:13px; margin-bottom:10px;}
+    header h1{margin:0; font-size:clamp(24px,3vw,38px); letter-spacing:.02em;}
+    header p{max-width:900px; margin:8px 0 0; color:#dbeafe;}
+    .app{display:grid; grid-template-columns:310px 1fr; min-height:calc(100vh - 140px);}
+    nav{background:var(--nav); color:#e2e8f0; padding:18px 14px; position:sticky; top:0; height:100vh; overflow:auto;}
+    nav .notice{background:#111c33; border:1px solid #334155; border-radius:14px; padding:12px; color:#dbeafe; font-size:13px; margin-bottom:14px;}
+    nav h2{font-size:14px; color:#93c5fd; margin:18px 8px 8px;}
+    .navbtn{width:100%; border:0; background:transparent; color:#e2e8f0; text-align:left; padding:10px 11px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; flex-direction:column; gap:2px; margin:2px 0;}
+    .navbtn:hover{background:var(--nav2)}
+    .navbtn.active{background:#2563eb; color:#fff; box-shadow:0 8px 18px rgba(37,99,235,.28)}
+    .navbtn small{font-size:11px; opacity:.8}
+    main{padding:26px; max-width:1120px; width:100%; margin:0 auto;}
+    .topgrid{display:grid; grid-template-columns:1.1fr .9fr; gap:18px; margin-bottom:20px;}
+    .panel{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px;}
+    .panel h2,.panel h3{margin:0 0 8px;}
+    .badge{display:inline-block; border-radius:999px; padding:4px 10px; font-weight:700; font-size:12px; margin:2px 4px 2px 0;}
+    .badge.blue{background:var(--blue2); color:var(--blue)} .badge.green{background:var(--green2); color:var(--green)} .badge.orange{background:var(--orange2); color:var(--orange)} .badge.red{background:var(--red2); color:var(--red)}
+    .toolbar{display:flex; gap:10px; flex-wrap:wrap; margin:14px 0 0;}
+    .toolbtn{appearance:none; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:12px; padding:9px 12px; font-weight:700; cursor:pointer;}
+    .toolbtn.primary{background:var(--blue); color:#fff; border-color:var(--blue)}
+    .toolbtn:hover{filter:brightness(.98)}
+    .month-title{display:flex; gap:12px; align-items:flex-start; justify-content:space-between; margin:18px 0 12px;}
+    .month-title h2{font-size:30px; margin:0; line-height:1.25;}
+    .goal{background:#eff6ff; border-left:6px solid #2563eb; padding:12px 14px; border-radius:14px; margin:0 0 18px;}
+    .cards{display:grid; grid-template-columns:1fr; gap:16px;}
+    .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;}
+    .cardhead{padding:16px 18px; border-bottom:1px solid var(--line); background:#fbfdff; display:flex; gap:12px; justify-content:space-between; align-items:flex-start;}
+    .cardhead h3{margin:0; font-size:22px;}
+    .cardbody{padding:16px 18px;}
+    .section{margin:0 0 14px; padding:12px; border-radius:14px; border:1px solid var(--line); background:#fff;}
+    .section h4{margin:0 0 8px; font-size:15px; color:#0f172a; display:flex; align-items:center; gap:8px;}
+    .section h4 span{display:inline-flex; width:24px; height:24px; border-radius:999px; align-items:center; justify-content:center; font-size:12px; color:#fff; background:#2563eb;}
+    .talk{background:#f8fafc; border-left:5px solid #94a3b8; padding:10px 12px; border-radius:10px;}
+    .q{margin:0; padding-left:1.25em;}
+    .q li{margin:.35em 0;}
+    .headline{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace; background:#0f172a; color:#dbeafe; padding:10px 12px; border-radius:12px; white-space:pre-wrap; font-size:13px;}
+    .copyrow{display:flex; justify-content:flex-end; margin-top:8px;}
+    .copy{border:1px solid #cbd5e1; background:#fff; border-radius:10px; padding:6px 9px; cursor:pointer; font-size:12px; font-weight:700; color:#334155;}
+    .copy.done{background:#dcfce7; color:#166534; border-color:#86efac;}
+    .wsc{background:#fefce8; border:1px solid #fde68a; border-radius:var(--radius); padding:16px; margin-top:18px;}
+    .wsc h3{margin:0 0 8px; color:#854d0e;}
+    .footer{color:var(--muted); margin:28px 0 12px; font-size:13px;}
+    .hidden{display:none!important}
+    details{background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px 12px;}
+    details summary{font-weight:800; cursor:pointer;}
+    .printOnly{display:none}
+    @media (max-width:860px){.app{grid-template-columns:1fr} nav{position:relative; height:auto}.topgrid{grid-template-columns:1fr}.month-title{flex-direction:column}.month-title h2{font-size:26px}}
+    @media print{
+      header,nav,.toolbar,.copyrow{display:none!important} body{background:#fff}.app{display:block}.panel,.card,.wsc{box-shadow:none; border-color:#ccc; break-inside:avoid} main{padding:0; max-width:none}.month{display:block!important}.hidden{display:block!important}.printOnly{display:block}.month-title{page-break-before:always}.month-title:first-child{page-break-before:auto}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="kicker">質問表示専用・情報入力なし</div>
+  <h1>ロカベン連動型リスマネ対話ナビ Ver.0.3</h1>
+  <p>毎月15分、6か月で1周。入社2〜3年目の巡回監査担当者でも、社長に自然に質問できるようにした「やさしい質問カード」です。</p>
+</header>
+<div class="app">
+  <nav>
+    <div class="notice">
+      <strong>重要</strong><br>
+      この画面には関与先名・取引先名・金額・証券番号などを入力しません。GitHubは質問表示だけ、会話記録はAI議事録、報告はWSCで行います。
+    </div>
+    <h2>6か月分割モード</h2>
+    <button class="navbtn active" data-target="m1">第1回：社長の考え<small>理念・意欲・沿革</small></button>
+    <button class="navbtn" data-target="m2">第2回：仕事の流れ<small>業務フロー・重要業務</small></button>
+    <button class="navbtn" data-target="m3">第3回：お客様・仕入先<small>商流・依存リスク</small></button>
+    <button class="navbtn" data-target="m4">第4回：強み・弱み<small>差別化・市場変化</small></button>
+    <button class="navbtn" data-target="m5">第5回：人・後継者<small>人的リスク・承継</small></button>
+    <button class="navbtn" data-target="m6">第6回：守りの確認<small>保険・銀行・BCP</small></button>
+    <h2>補助</h2>
+    <button class="navbtn" data-target="overview">全体の使い方<small>巡回前・巡回中・巡回後</small></button>
+    <button class="navbtn" data-target="summary">WSC報告テンプレ<small>所長報告用</small></button>
+  </nav>
+  <main>
+    <section id="overview" class="month hidden">
+      <div class="topgrid">
+        <div class="panel">
+          <h2>使い方</h2>
+          <p>毎月の巡回監査の最後に、1テーマだけ10〜15分質問します。担当者は画面の質問をそのまま読み、AI議事録に会話を記録します。GitHubには情報を入力しません。</p>
+          <span class="badge blue">質問表示</span><span class="badge green">AI議事録</span><span class="badge orange">WSC報告</span>
+          <div class="toolbar"><button class="toolbtn primary" onclick="showMonth('m1')">第1回から始める</button><button class="toolbtn" onclick="window.print()">印刷</button></div>
+        </div>
+        <div class="panel">
+          <h3>面談開始トーク</h3>
+          <div class="talk">今日は、決算書だけでは分からない会社のことを少し教えてください。毎月少しずつお聞きして、ローカルベンチマークの資料と、会社を守るための確認事項に整理していきたいと思います。</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>6か月の流れ</h3>
+        <ol>
+          <li>社長の考えを聞く月：理念・意欲・沿革を整理</li>
+          <li>仕事の流れを聞く月：業務フローと止まると困る業務を整理</li>
+          <li>お客様・仕入先を聞く月：商流と依存リスクを整理</li>
+          <li>強み・弱みを聞く月：差別化・市場変化・課題を整理</li>
+          <li>人・後継者を聞く月：属人化・採用・承継を整理</li>
+          <li>守りを確認する月：保険・銀行・BCPを整理し、所長報告</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="m1" class="month">
+      <div class="month-title"><div><span class="badge blue">第1回</span><h2>社長の考えを聞く月</h2></div><div class="toolbar"><button class="toolbtn" onclick="window.print()">印刷</button><button class="toolbtn" onclick="showMonth('m2')">次へ</button></div></div>
+      <div class="goal"><strong>今日のゴール：</strong>社長が大切にしている考え方、今後の方向性、事業を始めたきっかけを聞き、ロカベンの「経営理念・経営意欲・事業沿革」につなげます。</div>
+      <div class="cards">
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>1. 社長が大切にしている考え方</h3><span class="badge green">理念</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">社長が普段大切にされている考え方を、少し教えていただけますか。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>会社を経営するうえで、大切にされている考え方はありますか。</li><li>お客様や従業員に対して、特に大事にしていることはありますか。</li><li>今後、この会社をどんな会社にしていきたいですか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>昔から変わらず大切にしていることはありますか。</li><li>最近、考え方が変わったことはありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>万一、災害や事故が起きても、絶対に守りたいものは何ですか。</li><li>会社を続けていくうえで、今いちばん不安なことはありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第1回：社長の考え】
+【ロカベン：経営理念・ビジョン】
+【リスマネ：守りたいもの・経営者の不安】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>2. 今後、売上や会社をどうしたいか</h3><span class="badge green">意欲</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">今後の方向性について、ざっくりでよいので教えてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>今後、売上は伸ばしていきたいですか。それとも安定を重視したいですか。</li><li>新しいお客様を増やしたい、単価を上げたい、人を増やしたいなど、考えていることはありますか。</li><li>今の経営で、安心している部分と、少し気になる部分はありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>今年、特に取り組みたいことはありますか。</li><li>逆に、今は無理に広げたくないことはありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>今のまま何もしないと、将来困りそうなことはありますか。</li><li>事前に準備しておいた方がよいと思うことはありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第1回：社長の考え】
+【ロカベン：経営意欲】
+【リスマネ：将来困りそうなこと】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>3. 事業を始めたきっかけ・転機</h3><span class="badge green">沿革</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">この事業の始まりや、これまでの転機について教えてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>この事業は、どのようなきっかけで始められたのですか。</li><li>これまでで、会社にとって大きな転機になった出来事はありますか。</li><li>取引先、商品、人員、設備などが大きく変わった時期はありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>過去に、売上が落ちた、取引が止まった、災害や事故で困った経験はありますか。</li><li>その時、何が一番大変でしたか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>もし同じことが今起きたら、前より備えはできていますか。</li><li>過去の経験から、今のうちに準備しておきたいことはありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第1回：社長の考え】
+【ロカベン：企業及び事業沿革】
+【リスマネ：過去の危機と備え】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="m2" class="month hidden">
+      <div class="month-title"><div><span class="badge blue">第2回</span><h2>仕事の流れを聞く月</h2></div><div class="toolbar"><button class="toolbtn" onclick="showMonth('m1')">前へ</button><button class="toolbtn" onclick="showMonth('m3')">次へ</button></div></div>
+      <div class="goal"><strong>今日のゴール：</strong>仕事の流れを5つに分け、どこが止まると困るのかを確認します。</div>
+      <div class="cards">
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>1. 仕事の流れを5つに分ける</h3><span class="badge green">業務フロー</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">会社の仕事の流れを、ざっくり5つに分けて教えていただけますか。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>お客様から依頼を受けてから、売上になるまでの流れを教えてください。</li><li>その流れを5つに分けると、どんな順番になりますか。</li><li>その中で、一番大事な作業はどこですか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>その作業は、誰が担当していますか。</li><li>その作業に必要な設備、システム、場所、外注先はありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>どこが止まると、すぐに売上や納品に影響しますか。</li><li>何日止まると、お客様に迷惑がかかりますか。</li><li>代わりにできる人や外注先はありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第2回：仕事の流れ】
+【ロカベン：業務フロー】
+【リスマネ：重要業務停止リスク】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>2. 仕事が止まる原因</h3><span class="badge orange">停止リスク</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">仕事が止まるとしたら、どこが一番心配かを確認させてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>設備やシステムが使えないと止まる仕事はありますか。</li><li>特定の人がいないと進まない仕事はありますか。</li><li>外注先や協力会社が止まると困る仕事はありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>過去に、その仕事が止まって困ったことはありますか。</li><li>その時は、どのように対応されましたか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>今同じことが起きたら、対応できそうですか。</li><li>連絡先一覧や代替先一覧はありますか。</li><li>次回、復旧手順を一緒に確認した方がよいですか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第2回：仕事の流れ】
+【リスマネ：止まる原因】
+【次回確認：代替手段・復旧手順】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="m3" class="month hidden">
+      <div class="month-title"><div><span class="badge blue">第3回</span><h2>お客様・仕入先を聞く月</h2></div><div class="toolbar"><button class="toolbtn" onclick="showMonth('m2')">前へ</button><button class="toolbtn" onclick="showMonth('m4')">次へ</button></div></div>
+      <div class="goal"><strong>今日のゴール：</strong>商流を確認し、特定の取引先・仕入先・外注先に依存していないかを確認します。</div>
+      <div class="cards">
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>1. 主なお客様・取引先</h3><span class="badge green">得意先</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">売上の中心になっているお客様について教えてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>売上の中心になっているお客様や取引先は、どのような先ですか。</li><li>そのお客様から選ばれている理由は何だと思われますか。</li><li>特定のお客様への売上が大きい、ということはありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>その取引は、今後も安定して続きそうですか。</li><li>最近、取引条件や入金サイトに変化はありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>その取引先との取引が止まった場合、売上や粗利益にどのくらい影響しますか。</li><li>代わりのお客様や販路はありますか。</li><li>入金が遅れた場合、資金繰りに影響はありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第3回：お客様・仕入先】
+【ロカベン：得意先・顧客】
+【リスマネ：取引先依存・入金遅延】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>2. 主な仕入先・外注先</h3><span class="badge green">仕入先</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">仕入先や外注先についても確認させてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>主な仕入先や外注先は、どのような先ですか。</li><li>なぜ、その仕入先や外注先を使われていますか。</li><li>品質、価格、納期、人間関係のうち、どれが一番大事ですか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>その先でないと難しい理由はありますか。</li><li>最近、価格や納期で困っていることはありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>その仕入先や外注先が止まったら、仕事は続けられますか。</li><li>在庫や手元の材料で何日くらい持ちますか。</li><li>代わりの仕入先や外注先はありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第3回：お客様・仕入先】
+【ロカベン：仕入先・協力先】
+【リスマネ：仕入停止・外注先停止】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="m4" class="month hidden">
+      <div class="month-title"><div><span class="badge blue">第4回</span><h2>強み・弱みを聞く月</h2></div><div class="toolbar"><button class="toolbtn" onclick="showMonth('m3')">前へ</button><button class="toolbtn" onclick="showMonth('m5')">次へ</button></div></div>
+      <div class="goal"><strong>今日のゴール：</strong>お客様から選ばれている理由、困っていること、周りの変化を確認します。</div>
+      <div class="cards">
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>1. お客様から選ばれている理由</h3><span class="badge green">強み</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">お客様が御社を選んでくれている理由を、社長の感覚で教えてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>お客様は、なぜ御社を選んでくれていると思われますか。</li><li>価格、品質、スピード、対応力、技術、立地などで強いところはありますか。</li><li>他社と比べて、ここは負けていないと思う点はありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>その強みは、今後も続けられそうですか。</li><li>その強みをさらに伸ばすために、取り組みたいことはありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>その強みは、特定の人や設備、仕入先に頼っていませんか。</li><li>その人や設備が使えなくなったら、強みは維持できますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第4回：強み・弱み】
+【ロカベン：強み・差別化】
+【リスマネ：強みの依存リスク】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>2. 今、困っていること</h3><span class="badge orange">弱み</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">最近、経営の中で少し気になることがあれば教えてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>人、資金、設備、取引先、管理、IT、後継者の中で、気になることはありますか。</li><li>改善したいけれど、まだ手を付けられていないことはありますか。</li><li>最近、以前より難しくなったと感じることはありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>その課題は、いつ頃から気になっていますか。</li><li>放っておくと、どのような問題になりそうですか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>災害や事故、取引停止が起きたときに、その弱みが大きな問題になりそうですか。</li><li>次回までに確認しておいた方がよい資料や情報はありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第4回：強み・弱み】
+【ロカベン：弱み・課題】
+【リスマネ：放置すると大きくなるリスク】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>3. 最近の周りの変化</h3><span class="badge green">市場</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">会社の周りの環境で、最近変わってきたことはありますか。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>お客様の動きや要望に変化はありますか。</li><li>競合他社の動きで気になることはありますか。</li><li>価格、材料費、人件費、金利などで変化を感じますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>今後、伸びそうな分野や、厳しくなりそうな分野はありますか。</li><li>会社として対応を考えていることはありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>市場が悪くなった場合、売上にどれくらい影響しそうですか。</li><li>価格が下がったり、原価が上がったりした場合、利益は確保できそうですか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第4回：強み・弱み】
+【ロカベン：市場動向・競合】
+【リスマネ：市場変化・利益低下リスク】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="m5" class="month hidden">
+      <div class="month-title"><div><span class="badge blue">第5回</span><h2>人・後継者を聞く月</h2></div><div class="toolbar"><button class="toolbtn" onclick="showMonth('m4')">前へ</button><button class="toolbtn" onclick="showMonth('m6')">次へ</button></div></div>
+      <div class="goal"><strong>今日のゴール：</strong>特定の人しかできない仕事、採用・定着、後継者への引き継ぎを確認します。</div>
+      <div class="cards">
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>1. 人・組織・採用</h3><span class="badge green">人材</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">今日は、人や組織のことを少し教えてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>特定の人しかできない仕事はありますか。</li><li>採用や定着で困っていることはありますか。</li><li>若手や後継者、管理者の育成は進んでいますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>この人がいないと困る、という方はいますか。</li><li>業務の引き継ぎやマニュアル化はできていますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>社長やキーパーソンが1か月休んだ場合、仕事は回りますか。</li><li>従業員が長期で休んだ場合、会社と本人を守る制度はありますか。</li><li>休職規程や福利厚生で確認したいことはありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第5回：人・後継者】
+【ロカベン：人材・組織体制】
+【リスマネ：キーパーソン不在・長期休業】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>2. 後継者や引き継ぎについて</h3><span class="badge green">承継</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">将来の引き継ぎについて、差し支えない範囲で教えてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>後継者候補はいらっしゃいますか。</li><li>後継者の方には、会社の数字や借入、取引先のことを少しずつ話されていますか。</li><li>承継の時期について、何となくでもイメージはありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>後継者の方が、今いちばん知っておくべきことは何だと思われますか。</li><li>引き継ぎで心配なことはありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>もし社長が急に判断できなくなった場合、誰が取引先や銀行に連絡しますか。</li><li>保険、借入、契約書など、後継者に共有しておきたい資料は整理されていますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第5回：人・後継者】
+【ロカベン：後継者・承継】
+【リスマネ：代表者不在・情報共有】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="m6" class="month hidden">
+      <div class="month-title"><div><span class="badge blue">第6回</span><h2>守りを確認する月</h2></div><div class="toolbar"><button class="toolbtn" onclick="showMonth('m5')">前へ</button><button class="toolbtn" onclick="showMonth('summary')">WSCテンプレ</button></div></div>
+      <div class="goal"><strong>今日のゴール：</strong>銀行、保険、災害時対応を確認し、6か月分の対話をWSCで所長に報告する材料を整理します。</div>
+      <div class="cards">
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>1. 銀行さんとの関係</h3><span class="badge green">金融機関</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">資金面で、銀行さんとの関係について確認させてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>メインでお付き合いしている銀行さんはありますか。</li><li>決算書や今後の計画を、銀行さんに説明する機会はありますか。</li><li>今後、借入、借換え、設備投資、修繕資金などの予定はありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>銀行さんに相談しやすい関係ですか。</li><li>資金繰りで早めに相談したいことはありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>もし売上が一時的に止まった場合、銀行さんに相談できそうですか。</li><li>災害や事故のときの緊急資金について、考えたことはありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第6回：守りの確認】
+【ロカベン：金融機関との関係】
+【リスマネ：緊急資金・資金相談】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>2. 保険や補償の確認</h3><span class="badge orange">保険</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">保険を売る話ではなく、会社を守る備えとして確認させてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>建物、設備、商品、車、賠償、休業、人の補償で、気になることはありますか。</li><li>最近、設備や事業内容、取引先に変化はありましたか。</li><li>保険証券を見ても、内容が分かりにくいと感じる部分はありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>事故や災害が起きたとき、何が一番お金の負担になりそうですか。</li><li>専門家に確認しておいた方がよい補償はありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>火災や水災が起きた場合、復旧費用は足りそうですか。</li><li>休業した場合、売上減少や固定費をどう賄いますか。</li><li>社長や従業員が長期で働けなくなった場合の備えはありますか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第6回：守りの確認】
+【リスマネ：保険・補償確認】
+【注意：商品説明ではなく確認事項の整理】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>3. もし仕事が止まったら</h3><span class="badge orange">BCP</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最初の一言</h4><div class="talk">最後に、もし仕事が止まった場合のことを少しだけ確認させてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>災害や事故で、店舗・工場・事務所・設備・システムが使えなくなった場合、最初に再開したい仕事は何ですか。</li><li>お客様や取引先には、誰がどの順番で連絡しますか。</li><li>代わりの場所、設備、仕入先、外注先はありますか。</li></ol></div>
+            <div class="section"><h4><span>深</span>少し深掘り</h4><ol class="q"><li>何日以内に再開しないと、お客様や取引先に迷惑がかかりますか。</li><li>復旧までの人件費や家賃、返済などは、何か月くらい耐えられそうですか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>簡単な事業継続計画を作った方がよさそうですか。</li><li>次回、復旧手順や連絡先一覧を一緒に確認した方がよいですか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第6回：守りの確認】
+【リスマネ：事業停止・BCP】
+【WSC報告：所長確認事項】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+        <article class="card" data-copyblock>
+          <div class="cardhead"><h3>4. 今日のまとめ</h3><span class="badge red">所長報告</span></div>
+          <div class="cardbody">
+            <div class="section"><h4><span>読</span>最後に読むトーク</h4><div class="talk">今日お聞きした内容は、AI議事録をもとに整理して、ローカルベンチマークの文章案と、会社を守るための確認事項に分けてまとめます。所内で確認したうえで、次回の月次で追加で確認したい点をお話しさせてください。</div></div>
+            <div class="section"><h4><span>問</span>そのまま読める質問</h4><ol class="q"><li>今日お聞きした中で、社長が一番大事だと思われる課題は何ですか。</li><li>次回までに確認しておいた方がよい資料はありますか。</li><li>所長や専門担当者に相談した方がよい内容はありますか。</li></ol></div>
+            <div class="section"><h4><span>守</span>リスマネにつなぐ質問</h4><ol class="q"><li>会社を守るという意味で、次に確認すべきリスクは何だと思われますか。</li><li>保険、銀行、社内体制、後継者のどれを優先して整理しましょうか。</li></ol></div>
+            <div class="section"><h4><span>AI</span>AI議事録への合図</h4><div class="headline">【第6回：まとめ】
+【WSC報告：6か月総括】
+【次回確認事項・所長相談事項】</div></div>
+            <div class="copyrow"><button class="copy">このカードをコピー</button></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="summary" class="month hidden">
+      <div class="month-title"><div><span class="badge red">WSC</span><h2>WSC報告テンプレート</h2></div><div class="toolbar"><button class="toolbtn" onclick="showMonth('m6')">第6回へ戻る</button><button class="toolbtn" onclick="window.print()">印刷</button></div></div>
+      <div class="wsc">
+        <h3>毎月の軽い報告</h3>
+        <p><strong>件名：</strong>ロカベン・リスマネ対話メモ（第○回）</p>
+        <p><strong>今回のテーマ：</strong>社長の考え／仕事の流れ／お客様・仕入先／強み・弱み／人・後継者／守りの確認</p>
+        <p><strong>社長の発言要旨：</strong>AI議事録の要約を貼付</p>
+        <p><strong>ロカベン入力候補：</strong>該当欄に転記する文章案</p>
+        <p><strong>リスマネ上の気づき：</strong>取引先依存、仕入停止、属人化、資金、保険、BCPなど</p>
+        <p><strong>次回確認事項：</strong>次回巡回で聞くこと</p>
+        <p><strong>所長確認事項：</strong>助言・専門家連携・追加資料確認の要否</p>
+      </div>
+      <div class="wsc">
+        <h3>6か月総括の報告</h3>
+        <p><strong>総括：</strong>6か月の対話により、ロカベンの非財務情報とリスマネ上の未確認事項を整理しました。</p>
+        <p><strong>重点リスク：</strong>主要取引先、主要仕入先、重要業務、人、資金、保険、BCPのうち優先度が高いものを記載。</p>
+        <p><strong>対応方針：</strong>自社で保有するリスク、低減するリスク、専門家確認が必要なリスク、回避すべきリスクを整理。</p>
+        <p><strong>次の一手：</strong>次回巡回での確認、所長面談、リスマネ担当相談、提携代理店確認、金融機関説明資料作成など。</p>
+      </div>
+    </section>
+
+    <p class="footer">Ver.0.3｜質問表示専用。関与先情報は入力・保存しない設計です。</p>
+  </main>
+</div>
+<script>
+function showMonth(id){
+  document.querySelectorAll('.month').forEach(s=>s.classList.add('hidden'));
+  const el=document.getElementById(id); if(el){el.classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'});}
+  document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.target===id));
+}
+document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>showMonth(b.dataset.target)));
+document.querySelectorAll('.copy').forEach(btn=>btn.addEventListener('click', async ()=>{
+  const card=btn.closest('[data-copyblock]');
+  const text=card.innerText.replace(/このカードをコピー/g,'').trim();
+  try{ await navigator.clipboard.writeText(text); btn.textContent='コピーしました'; btn.classList.add('done'); setTimeout(()=>{btn.textContent='このカードをコピー'; btn.classList.remove('done')},1400); }
+  catch(e){ alert('コピーできませんでした。ブラウザの設定をご確認ください。'); }
+}));
+</script>
+</body>
+</html>
